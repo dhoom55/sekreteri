@@ -12,9 +12,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:400;font-display:swap;src:url(vendor/fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:400;font-display:swap;src:url(vendor/fonts/plex-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:500;font-display:swap;src:url(vendor/fonts/plex-arabic-500.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:500;font-display:swap;src:url(vendor/fonts/plex-latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:700;font-display:swap;src:url(vendor/fonts/plex-arabic-700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:700;font-display:swap;src:url(vendor/fonts/plex-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
 /* VOICE everyday, personal work secretary
    IDEA a secretary's daily docket: deep band with the day's count, then the working list
    PICTURE progress ring in the band for the open section
@@ -726,8 +730,8 @@ function letterSheet(l,fill){
 function letterUpdate(l){const vals={};document.querySelectorAll('#letf [data-k]').forEach(el=>vals[el.dataset.k]=el.value);$('#letout').textContent=l.body.replace(/\{([^{}]{1,30})\}/g,(m,k)=>vals[k]||'........')}
 
 /* ================= PDF ================= */
-const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
-const loadScript=u=>new Promise((ok,no)=>{if(document.querySelector(`script[data-lib="${u}"]`))return ok();const el=document.createElement('script');el.src=u;el.crossOrigin='anonymous';el.dataset.lib=u;el.onload=ok;el.onerror=()=>{el.remove();no()};document.head.appendChild(el)});
+const LIBS=['vendor/html2canvas.min.js','vendor/jspdf.umd.min.js'];
+const loadScript=u=>new Promise((ok,no)=>{if(document.querySelector(`script[data-lib="${u}"]`))return ok();const el=document.createElement('script');el.src=u;el.dataset.lib=u;el.onload=ok;el.onerror=()=>{el.remove();no()};document.head.appendChild(el)});
 const linesHtml=arr=>arr.map(l=>l.trim()?`<div class="ln">${esc(l)}</div>`:'<div class="ln gap"></div>').join('');
 function dayPlanHtml(){
   const t0=T(),tasks=[...lateTasks(),...todayTasks()],ev=eventsOn(t0),fo=followsDue(),del=delegatedDue();
@@ -748,7 +752,7 @@ function invHtml(l,c){
 let pdfBusy=false;
 async function exportPDF(title,body,fname,plain){
   if(pdfBusy)return;pdfBusy=true;toast('أجهّز ملف PDF…');
-  try{await loadScript(LIBS[0]);await loadScript(LIBS[1])}catch(e){pdfBusy=false;return toast('أول مرة تصدّر تحتاج نت عشان يتجهز التصدير')}
+  try{await loadScript(LIBS[0]);await loadScript(LIBS[1])}catch(e){pdfBusy=false;return toast('ما قدرت أحمّل أداة PDF، سكّر التطبيق وافتحه مرة ثانية')}
   const now=new Date(),dl=fLong.format(now)+(fHijri?' — '+fHijri.format(now):'');
   const host=document.createElement('div');host.id='pdfhost';
   host.innerHTML=(plain?`<p class="pd" style="margin:0 0 24px">${esc(dl)}</p>`:`<div class="pg-h"><h1>${esc(title)}</h1><div class="pd">${esc(dl)}${S.settings.name?'<br>'+esc(S.settings.name):''}</div></div>`)+body;
