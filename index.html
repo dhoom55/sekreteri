@@ -184,6 +184,18 @@ li.task.snap{transition:transform .18s ease}
 .rv{border-bottom:1px solid var(--line);padding:10px 0}
 .rv select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px;flex:1}
 .foot-note{font-size:13px;color:var(--mute);text-align:center;margin:22px 0 0}
+.vans{background:var(--soft);border-radius:16px;padding:14px 16px;font-size:17px;line-height:1.75;min-height:64px;white-space:pre-line}
+.vheard{color:var(--mute);font-size:14px;min-height:20px;margin:8px 4px 0}
+.vmic{margin:8px auto 2px;width:84px;height:84px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.vmic svg{width:38px;height:38px}
+.vmic.on{background:var(--red)}
+#vstat{text-align:center;margin:6px 0 10px}
+.vform{display:flex;gap:8px;margin:0 0 12px}
+.vform input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+.vacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vacts:empty{display:none}
+@media(prefers-reduced-motion:no-preference){.vmic.on{animation:pulse 1.2s infinite}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(193,18,31,.45)}100%{box-shadow:0 0 0 22px rgba(193,18,31,0)}}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}.drawer{animation:side .2s ease-out}.ring circle.v{transition:stroke-dashoffset .4s}}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 @keyframes side{from{transform:translateX(40px);opacity:.4}}
@@ -192,6 +204,7 @@ li.task.snap{transition:transform .18s ease}
 <body>
 <header class="band"><div class="wrap bandin">
   <button class="menu" id="menuBtn" aria-label="الأقسام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i id="menuDot" hidden></i></button>
+  <button class="menu mic" id="micBtn" data-a="voice" aria-label="اسأل سكرتيري بالصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <div class="hd"><p class="app">سكرتيري</p><h1 id="vt">يومي</h1><p class="sub" id="vs"></p></div>
   <div class="ring" id="ring" aria-hidden="true"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="8"/><circle class="v" id="rv" cx="42" cy="42" r="36" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2"/></svg><b id="rt">0<small>منجزة</small></b></div>
 </div></header>
@@ -320,7 +333,16 @@ const redBadge=k=>['late','tools'].includes(k)||(k==='follows'&&counts.follows()
 /* ================= quick capture parser ================= */
 const norm=s=>s.replace(/[ًٌٍَُِّْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');
 const DN={'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الثلاثا':2,'الاربعاء':3,'الخميس':4,'الجمعه':5,'السبت':6};
+const toLat=x=>String(x).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const NUMW={'واحده':1,'وحده':1,'واحد':1,'ثنتين':2,'اثنين':2,'ثنين':2,'ثلاثه':3,'ثلاث':3,'اربعه':4,'اربع':4,'خمسه':5,'خمس':5,'سته':6,'ست':6,'سبعه':7,'سبع':7,'ثمانيه':8,'ثمان':8,'تسعه':9,'تسع':9,'عشره':10,'عشر':10,'احدعش':11,'احد عشر':11,'اثنعش':12,'اثنا عشر':12,'اطنعش':12};
+function spokenTimes(x){
+  x=toLat(x);
+  x=x.replace(/(الساع[هة])\s+([^\s\d]+(?:\s+عشر)?)/g,(m,a,w)=>{const k=norm(w);return NUMW[k]!==undefined?a+' '+NUMW[k]:m});
+  x=x.replace(/(\d{1,2})\s*(?:و\s?نص|ونصف|و\s?النص)(?=\s|$)/g,'$1:30').replace(/(\d{1,2})\s*و\s?ربع(?=\s|$)/g,'$1:15').replace(/(\d{1,2})\s*(?:الا|إلا)\s?ربع(?=\s|$)/g,(m,h)=>((+h+11)%12||12)+':45');
+  return x;
+}
 function parseQuick(raw){
+  raw=spokenTimes(raw);
   let s=' '+raw.trim()+' ',due=null,time=null,kind='task',assignee='',person='';
   const take=(re,fn)=>{const m=s.match(re);if(m&&fn(m)!==false)s=s.replace(m[0],' ')};
   let repeat='';
@@ -329,7 +351,7 @@ function parseQuick(raw){
   take(/\s(بكر[هة]|غدا|غداً)\s/,()=>due=addDays(T(),1));
   take(/\s(اليوم)\s/,()=>due=T());
   take(/\s(?:يوم\s)?(الأحد|الاحد|الاثنين|الإثنين|الثلاثاء|الثلاثا|الأربعاء|الاربعاء|الخميس|الجمعة|الجمعه|السبت)\s/,m=>{const idx=DN[norm(m[1])];if(idx===undefined)return false;let d=addDays(T(),1);for(let k=0;k<7;k++){if(parse(d).getDay()===idx)break;d=addDays(d,1)}due=d});
-  take(/\s(?:الساع[هة]\s*)?(\d{1,2})(?::(\d{2}))?\s*(ص|م|صباحا|صباحاً|مساء|مساءً|العصر|الظهر)?\s/,m=>{if(!/الساع/.test(m[0])&&!m[3])return false;let h=+m[1];const pm=m[3]&&/^(م|مساء|مساءً|العصر)$/.test(m[3]);if(pm&&h<12)h+=12;if(!m[3]&&h<7)h+=12;time=pad(h)+':'+(m[2]||'00')});
+  take(/\s(?:الساع[هة]\s*)?(\d{1,2})(?::(\d{2}))?\s*(ص|م|صباحا|صباحاً|مساء|مساءً|العصر|الظهر|الصبح|الصباح|الفجر|المغرب|بالليل|الليل|العشاء)?\s/,m=>{if(!/الساع/.test(m[0])&&!m[3])return false;let h=+m[1];const pm=m[3]&&/^(م|مساء|مساءً|العصر|المغرب|بالليل|الليل|العشاء)$/.test(m[3]);if(pm&&h<12)h+=12;if(!m[3]&&h<7)h+=12;time=pad(h)+':'+(m[2]||'00')});
   s=s.trim();
   let m=s.match(/^(?:كل[ّ]?ف|كلف)\s+(\S+)\s+(?:ب|بـ\s*)?(.+)$/);
   if(m){kind='task';assignee=m[1];s=m[2].replace(/^ب\s*/,'').trim()}
@@ -338,15 +360,16 @@ function parseQuick(raw){
   s=s.replace(/^ذكرني\s+(?:ب|بـ\s*)?/,'').replace(/^ذكّرني\s+(?:ب|بـ\s*)?/,'').trim();
   return {kind,title:s||raw.trim(),due,time,assignee,person,repeat};
 }
-function quickAdd(text){
+function quickAdd(text,silent){
+  const say=m=>{if(!silent)toast(m);return m};
   const q=parseQuick(text),ctx=view;
-  if(q.kind==='event'){S.events.push({id:uid(),title:q.title,date:q.due||T(),time:q.time||'',place:'',person:'',repeat:'',until:null,skip:[],note:''});commit();return toast('انضاف موعد '+dayLabel(q.due||T())+(q.time?' '+t12(q.time):''))}
-  if(q.kind==='follow'){S.follows.push({id:uid(),title:q.title,person:q.person,due:q.due||addDays(T(),2),done:false,doneAt:0,note:'',created:Date.now()});commit();return toast('انضافت متابعة '+dayLabel(q.due||addDays(T(),2)))}
+  if(q.kind==='event'){S.events.push({id:uid(),title:q.title,date:q.due||T(),time:q.time||'',place:'',person:'',repeat:'',until:null,skip:[],note:''});commit();return say('انضاف موعد '+dayLabel(q.due||T())+(q.time?' '+t12(q.time):''))}
+  if(q.kind==='follow'){S.follows.push({id:uid(),title:q.title,person:q.person,due:q.due||addDays(T(),2),done:false,doneAt:0,note:'',created:Date.now()});commit();return say('انضافت متابعة '+dayLabel(q.due||addDays(T(),2)))}
   const t={id:uid(),title:q.title,done:false,doneAt:0,important:ctx==='tasks'&&sub==='important',due:q.due||(ctx==='today'?T():null),myDay:null,project:ctx==='projects'?sub:'',assignee:q.assignee,steps:[],note:'',reason:'',repeat:q.repeat||'',remind:q.time||'',created:Date.now()};
   if((t.repeat||t.remind)&&!t.due)t.due=T();
   if(q.assignee&&!t.due)t.due=addDays(T(),2);
   S.tasks.push(t);commit();
-  toast(q.assignee?`انضافت مهمة عند ${q.assignee}، أذكّرك ${dayLabel(t.due)}`:'انضافت المهمة'+(t.due?' · '+dayLabel(t.due):'')+(t.remind?' · تذكير '+t12(t.remind):'')+(t.repeat?' · '+TREP.find(r=>r[0]===t.repeat)[1]:''));
+  return say(q.assignee?`انضافت مهمة عند ${q.assignee}، أذكّرك ${dayLabel(t.due)}`:'انضافت المهمة'+(t.due?' · '+dayLabel(t.due):'')+(t.remind?' · تذكير '+t12(t.remind):'')+(t.repeat?' · '+TREP.find(r=>r[0]===t.repeat)[1]:''));
 }
 
 /* ================= rows ================= */
@@ -385,7 +408,7 @@ P.today=()=>{
   const cd=contactDue();if(cd.length)h+=sec('تواصل مع')+list(cd.map(p=>`<li class="item" data-name="${esc(p.name)}"><button class="body" data-a="popen"><span class="tt">${esc(p.name)}</span><span class="meta"><span>${p.last?'آخر تواصل '+esc(dayLabel(p.last)):'ما تواصلت معه للحين'}</span></span></button><button class="mini" data-a="pcontact">تواصلت</button></li>`));
   const ex=expAlerts();if(ex.length)h+=sec('تواريخ تقرب تنتهي',`<button class="more" data-a="go" data-v="tools">الأدوات ←</button>`)+list(ex.map(expRow));
   if(done.length)h+=`<details class="fold"><summary>أنجزت اليوم · ${done.length}</summary>${list(done.map(t=>taskRow(t)))}</details>`;
-  h+=`<div class="row2" style="margin-top:14px"><button class="ghost" data-a="report-today">تقرير اليوم</button><button class="ghost" data-a="pdf-day">خطة اليوم PDF</button></div>`;
+  h+=`<button class="ghost wide" style="margin-top:14px" data-a="vread">🔊 اقرأ لي يومي</button><div class="row2" style="margin-top:8px"><button class="ghost" data-a="report-today">تقرير اليوم</button><button class="ghost" data-a="pdf-day">خطة اليوم PDF</button></div>`;
   return h;
 };
 P.week=()=>{
@@ -437,7 +460,7 @@ const fmtLeft=()=>{const f=S.focus;if(!f)return '';const left=Math.max(0,f.start
 function endFocus(early){const f=S.focus;if(!f)return;const t=byId('tasks',f.id),mins=early?Math.round((Date.now()-f.start)/6e4):f.mins;if(t)t.focusMin=(t.focusMin||0)+mins;(S.focusLog=S.focusLog||[]).push({day:T(),id:f.id,min:mins});if(S.focusLog.length>2000)S.focusLog.splice(0,S.focusLog.length-2000);S.focus=null;commit();if(!early)fire('خلص وقت التركيز ('+mins+' دقيقة)'+(t?': '+t.title:''),t?{task:t.id,noSnooze:1}:null);else toast('سجلت '+mins+' دقيقة تركيز')}
 /* ---- reminders ---- */
 function fire(msg,ctx){
-  const el=$('#alert');el.innerHTML=`<div class="alertbar" role="alert"><b></b><div>${ctx&&ctx.task?'<button class="mini" data-a="alopen">افتح</button>':''}${ctx&&ctx.task&&!ctx.noSnooze?'<button class="mini" data-a="alsnooze">ذكرني بعد 10 د</button>':''}${ctx&&ctx.task&&!ctx.noSnooze?'<button class="mini" data-a="aldone">خلصت</button>':''}<button class="mini" data-a="alclose">تم</button></div></div>`;el.querySelector('b').textContent=msg;alertCtx=ctx;
+  const el=$('#alert');el.innerHTML=`<div class="alertbar" role="alert"><b></b><div>${ctx&&ctx.task?'<button class="mini" data-a="alopen">افتح</button>':''}${ctx&&ctx.task&&!ctx.noSnooze?'<button class="mini" data-a="alsnooze">ذكرني بعد 10 د</button>':''}${ctx&&ctx.task&&!ctx.noSnooze?'<button class="mini" data-a="aldone">خلصت</button>':''}<button class="mini" data-a="alclose">تم</button></div></div>`;el.querySelector('b').textContent=msg;alertCtx=ctx;try{if(openSheet!=='voice')speak(msg)}catch(e){}
   try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
   try{if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){navigator.serviceWorker.getRegistration().then(r=>r&&r.showNotification('سكرتيري',{body:msg,icon:'icon-192.png',tag:'sek-'+Date.now()})).catch(()=>{})}}catch(e){}
 }
@@ -792,8 +815,16 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a,host=b.closest('[data-id]'),id=b.dataset.id||(host&&host.dataset.id),nameHost=b.closest('[data-name]'),pname=nameHost&&nameHost.dataset.name;
   const t=id&&byId('tasks',id);
   switch(a){
-   case 'close':{const ct=curTask();if(ct){saveTaskFields(ct)}closeLayer();render();break}
+   case 'close':{const ct=curTask();if(ct){saveTaskFields(ct)}if(openSheet==='voice')vStopRec();closeLayer();render();break}
    case 'go':go(b.dataset.v);break;
+   case 'voice':vOpen();if(SR)vListen();else setTimeout(()=>{const i=$('#vin');i&&i.focus()},60);break;
+   case 'vlisten':vListen();break;
+   case 'vread':vOpen();vAsk('اقرأ يومي',true);break;
+   case 'vask':vAsk(b.dataset.v,true);break;
+   case 'vmute':vMuted=!vMuted;try{localStorage.setItem('sek.mute',vMuted?'1':'0')}catch(e){}if(vMuted)try{speechSynthesis.cancel()}catch(e){}b.textContent=vMuted?'🔇 الصوت مقفل':'🔊 الصوت شغال';break;
+   case 'vstop':try{speechSynthesis.cancel()}catch(e){}break;
+   case 'vadd':{const m=quickAdd(vPending||'',true);vPending='';vShow({text:m,say:m});break}
+   case 'vdone':{const x=byId('tasks',id);if(x&&!x.done){const nx=toggleTask(x);commit();const m='تمام، شطبت «'+x.title+'»'+(nx?'، والجاية '+dayLabel(nx.due):'');vShow({text:m,say:m})}break}
    case 'sub':sub=b.dataset.v;query='';render();break;
    case 'quick':closeLayer();if(!['today','tasks'].includes(view))go('today');setTimeout(()=>$('#addin').focus(),50);break;
    case 'theme':{const dark=(S.settings.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';S.settings.theme=dark?'light':'dark';commit();break}
@@ -898,6 +929,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
   if(f.id==='gsf'||f.id==='gsf2'){gquery=(f.querySelector('input').value||'').trim().toLowerCase();view='search';sub='';closeLayer();render();return}
+  if(f.id==='vform'){const v=$('#vin').value.trim();if(!v)return;$('#vin').value='';$('#vin').blur();vAsk(v);return}
   if(f.id==='addf'){const v=$('#addin').value.trim();if(!v)return;$('#addin').value='';quickAdd(v)}
   if(f.id==='stepf'){const ct=curTask(),v=$('#stepin').value.trim();if(!ct||!v)return;saveTaskFields(ct);ct.steps=[...(ct.steps||[]),{t:v,d:false}];commit();taskSheet(ct.id);setTimeout(()=>{const s=$('#stepin');s&&s.focus()},30)}
   if(f.id==='formf'&&formCtx)formCtx.onSave(readForm());
@@ -927,6 +959,166 @@ const swEnd=()=>{if(!sw)return;const {li,dx,on}=sw;sw=null;if(!on)return;swallow
   else if(dx<-90&&!t.done){const prev=t.due;t.due=addDays(T(),1);t.myDay=null;commit();toast('انتقلت لبكرة',()=>{t.due=prev;commit()})}};
 document.addEventListener('pointerup',swEnd);document.addEventListener('pointercancel',()=>{if(sw){sw.li.style.transform='';sw.li.style.background='';sw=null}});
 document.addEventListener('click',e=>{if(swallow){e.stopPropagation();e.preventDefault();swallow=false}},true);
+
+/* ================= voice assistant ================= */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,vPending='',vTimer=null,vMuted=false,arVoice=null;
+try{vMuted=localStorage.getItem('sek.mute')==='1'}catch(e){}
+const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function pickVoice(){try{const vs=speechSynthesis.getVoices();arVoice=vs.find(v=>/^ar[-_]SA/i.test(v.lang))||vs.find(v=>/^ar/i.test(v.lang))||null}catch(e){}}
+if('speechSynthesis' in window){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+const spokenMsg=m=>String(m).replace(/ · /g,'، ').replace(/(\d{1,2}):(\d{2}) ([صم])(?![\u0600-\u06FF])/g,(x,h,mm,p)=>{h=+h;if(p==='م'&&h<12)h+=12;if(p==='ص'&&h===12)h=0;return sayTime(pad(h)+':'+mm)}).replace(/تذكير الساعة/g,'وأذكرك الساعة').replace(/ هـ/g,' هجري');
+function speak(text){
+  if(vMuted||!('speechSynthesis' in window)||!text)return;text=spokenMsg(text);
+  try{speechSynthesis.cancel();if(!arVoice)pickVoice();
+    String(text).replace(/[•«»"]/g,' ').split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{const u=new SpeechSynthesisUtterance(line);u.lang=arVoice?arVoice.lang:'ar-SA';if(arVoice)u.voice=arVoice;u.rate=1;speechSynthesis.speak(u)})}catch(e){}
+}
+function unlockSpeech(){try{if(vMuted||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+const vn=x=>norm(toLat(x)).replace(/ى/g,'ي').replace(/[؟?!.,،:؛"«»]/g,' ').replace(/\s+/g,' ').trim();
+const NOUN={task:['مهمة','مهمتين','مهام'],event:['موعد','موعدين','مواعيد'],follow:['متابعة','متابعتين','متابعات']};
+const cnt=(n,k)=>{const[a,b,c]=NOUN[k];return n===1?a+(k==='event'?' واحد':' وحدة'):n===2?b:n<=10?n+' '+c:n+' '+a};
+const sayTime=hm=>{if(!hm)return '';let[h,m]=hm.split(':').map(Number);const p=h<4?'بالليل':h<12?'الصبح':h<15?'الظهر':h<18?'العصر':h<19?'المغرب':'بالليل';return 'الساعة '+(h%12||12)+(m===0?'':m===30?' ونص':m===15?' وربع':' و'+m+' دقيقة')+' '+p};
+const sayDay=d=>{const t=T();if(d===t)return 'اليوم';if(d===addDays(t,1))return 'بكرة';if(d===addDays(t,2))return 'بعد بكرة';if(diffDays(d,t)>0&&diffDays(d,t)<7)return 'يوم '+new Intl.DateTimeFormat(LOC,{weekday:'long'}).format(parse(d));return fLong.format(parse(d))};
+const listOut=(arr,max=7)=>arr.slice(0,max).map(x=>'• '+x).join('\n')+(arr.length>max?'\n• و'+(arr.length-max)+' غيرها':'');
+const sameName=(a,b)=>a&&b&&norm(a)===norm(b);
+
+function dayAns(d,only){
+  const t0=T(),isT=d===t0,L=[];
+  const ts=(isT?todayTasks():mine().filter(t=>!t.done&&t.due===d)).sort((a,b)=>(b.important?1:0)-(a.important?1:0)||((a.remind||'99')<(b.remind||'99')?-1:1));
+  const ev=eventsOn(d),lbl=sayDay(d);
+  if(only==='events'){if(!ev.length)return lbl+' ما عندك مواعيد.';return lbl+' عندك '+cnt(ev.length,'event')+':\n'+listOut(ev.map(e=>e.title+(e.time?'، '+sayTime(e.time):'')+(e.place?'، في '+e.place:'')))}
+  if(only==='tasks'){if(!ts.length)return lbl+' ما عندك مهام.';return lbl+' عندك '+cnt(ts.length,'task')+':\n'+listOut(ts.map(t=>t.title+(t.important?'، وهي مهمة':'')+(t.remind?'، تذكير '+sayTime(t.remind):'')))}
+  if(!isWork(d)&&!ts.length&&!ev.length)return lbl+' إجازة، وما عندك شي مسجل. استمتع.';
+  if(!ts.length&&!ev.length)L.push(lbl+' ما عندك مهام ولا مواعيد.');
+  if(ts.length)L.push(lbl+' عندك '+cnt(ts.length,'task')+':',listOut(ts.map(t=>t.title+(t.important?'، وهي مهمة':'')+(t.remind?'، تذكير '+sayTime(t.remind):''))));
+  if(ev.length)L.push((ts.length?'و':lbl+' ')+'عندك '+cnt(ev.length,'event')+':',listOut(ev.map(e=>e.title+(e.time?'، '+sayTime(e.time):''))));
+  if(isT){
+    const late=lateTasks(),fo=followsDue(),del=delegatedDue(),done=mine().filter(t=>t.done&&t.doneAt&&ymd(new Date(t.doneAt))===t0);
+    if(late.length)L.push('وانتبه، عندك '+cnt(late.length,'task')+' متأخرة'+(late.length<=3?': '+late.map(t=>t.title).join('، '):'')+'.');
+    if(fo.length)L.push('ولازم تتابع '+cnt(fo.length,'follow')+': '+fo.slice(0,4).map(f=>f.title+(f.person?' مع '+f.person:'')).join('، ')+'.');
+    if(del.length)L.push('واسأل عن '+cnt(del.length,'task')+' عند غيرك: '+del.slice(0,4).map(t=>t.title+' عند '+t.assignee).join('، ')+'.');
+    if(done.length)L.push('وأنجزت اليوم '+cnt(done.length,'task')+'، الله يعطيك العافية.');
+  }
+  return L.join('\n');
+}
+function weekAns(){
+  const t0=T(),days=[...Array(7)].map((_,i)=>addDays(t0,i));let tot=0,evs=0,best=null,bestN=0;const parts=[];
+  days.forEach(d=>{const n=mine().filter(t=>!t.done&&t.due===d).length,e=eventsOn(d).length;tot+=n;evs+=e;if(n+e){parts.push(sayDay(d)+': '+(n?cnt(n,'task'):'')+(n&&e?' و':'')+(e?cnt(e,'event'):''))}if(n+e>bestN){bestN=n+e;best=d}});
+  if(!tot&&!evs)return 'أسبوعك فاضي، ما عندك مهام ولا مواعيد بتواريخ.';
+  const und=mine().filter(t=>!t.done&&!t.due).length,late=lateTasks().length;
+  return 'هالأسبوع عندك '+(tot?cnt(tot,'task'):'')+(tot&&evs?' و':'')+(evs?cnt(evs,'event'):'')+'.\n'+listOut(parts,7)+(best?'\nأزحم يوم '+sayDay(best)+'.':'')+(late?'\nوعندك '+cnt(late,'task')+' متأخرة.':'')+(und?'\nو'+cnt(und,'task')+' بدون تاريخ، تقدر توزعها من صفحة الأسبوع.':'');
+}
+function personAns(p){
+  const ts=S.tasks.filter(t=>!t.done&&sameName(t.assignee,p)),fo=S.follows.filter(f=>!f.done&&sameName(f.person,p));
+  let ev=null;for(let i=0;i<30&&!ev;i++){const d=addDays(T(),i);const e=eventsOn(d).find(e=>sameName(e.person,p));if(e)ev=[e,d]}
+  const pr=S.people.find(x=>sameName(x.name,p)),L=[];
+  if(ts.length)L.push('عند '+p+' '+cnt(ts.length,'task')+':',listOut(ts.map(t=>t.title+(t.due?'، '+(isLate(t)?'متأخرة من '+sayDay(t.due):'موعدها '+sayDay(t.due)):''))));
+  if(fo.length)L.push('وعندك معه '+cnt(fo.length,'follow')+':',listOut(fo.map(f=>f.title+(f.due?'، '+sayDay(f.due):''))));
+  if(ev)L.push('وموعدك الجاي معه: '+ev[0].title+'، '+sayDay(ev[1])+(ev[0].time?' '+sayTime(ev[0].time):'')+'.');
+  if(pr&&pr.last)L.push('وآخر تواصل معه '+sayDay(pr.last).replace('اليوم','اليوم')+'.');
+  return L.length?L.join('\n'):'ما عندك شي مفتوح مع '+p+'.';
+}
+function delegAns(){
+  const ts=S.tasks.filter(t=>!t.done&&t.assignee);if(!ts.length)return 'ما فيه مهام مكلّف فيها أحد.';
+  const g={};ts.forEach(t=>(g[t.assignee]=g[t.assignee]||[]).push(t));
+  return 'فيه '+cnt(ts.length,'task')+' عند غيرك:\n'+listOut(Object.entries(g).map(([n,a])=>n+': '+a.map(t=>t.title).join('، ')),10);
+}
+function findTasks(q){
+  const stop=['مهمه','المهمه','حق','من','في','على','عن','ال','اللي','هذي','هذا'];
+  const w=vn(q).split(' ').filter(x=>x.length>1&&!stop.includes(x)).map(x=>x.length>4?x.replace(/^ال/,''):x);if(!w.length)return [];
+  const sc=S.tasks.filter(t=>!t.done).map(t=>{const tt=vn(t.title);let s=0;w.forEach(x=>{if(tt.includes(x))s+=x.length});return [s,t]}).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]);
+  if(!sc.length)return [];return sc.filter(x=>x[0]===sc[0][0]).map(x=>x[1]);
+}
+const HELP='أقدر أرد عليك في:\n• وش مهامي اليوم؟ أو وش عندي بكرة؟ أو يوم الأحد؟\n• وش مواعيدي؟ وش المتأخر؟ وش متابعاتي؟\n• وش عندي هالأسبوع؟\n• وش عند أحمد؟ أو مين عليه مهام؟\n• أضف مراجعة التقارير بكرة الساعة 9\n• ذكرني أتصل على خالد الساعة 10\n• موعد اجتماع الأحد الساعة 11\n• خلصت مهمة التقرير\n• ابحث عن الجرد\n• وش أنجزت اليوم؟';
+function vBrain(raw){
+  const s=toLat(String(raw)).replace(/[؟?!]+/g,' ').replace(/\s+/g,' ').trim(),n=' '+vn(s)+' ';
+  const has=(...w)=>w.some(x=>n.includes(x));
+  if(!s)return {text:'ما سمعت شي، جرّب مرة ثانية.'};
+  let m;
+  // add
+  m=s.match(/^(?:أضف|اضف|أضيف|اضيف|ضيف|ضف|سجل|سجّل|حط|دوّن|دون|اكتب)\s+(?:لي\s+|لى\s+)?(?:مهمة\s+|مهمه\s+)?(.+)$/);
+  if(m){const msg=quickAdd(m[1],true);return {text:msg}}
+  if(/^(?:ذكرني|ذكّرني|موعد\s|كلّف|كلف|تابع مع|متابعة مع)/.test(s)){const msg=quickAdd(s,true);return {text:msg}}
+  // done
+  m=s.match(/^(?:خلصت|خلّصت|انهيت|أنهيت|انجزت|أنجزت|سويت|سوّيت|شطب|اشطب|تم)\s*(.*)$/);
+  if(m&&!has('وش انجزت','ايش انجزت','كم انجزت','وش خلصت','ايش خلصت','كم خلصت')){
+    if(!m[1].trim())return {text:'وش المهمة اللي خلصتها؟ قل مثلاً: خلصت مهمة التقرير.'};
+    const f=findTasks(m[1]);
+    if(!f.length)return {text:'ما لقيت مهمة مفتوحة فيها «'+m[1].trim()+'».'};
+    if(f.length===1){const x=f[0],nx=toggleTask(x);commit();return {text:'تمام، شطبت «'+x.title+'»'+(nx?'، والجاية '+dayLabel(nx.due):'')+'.'}}
+    return {text:'لقيت '+cnt(Math.min(f.length,6),'task')+' بهالاسم، أي وحدة تقصد؟',acts:f.slice(0,6).map(x=>`<button class="ghost" data-a="vdone" data-id="${esc(x.id)}">${esc(x.title)}</button>`).join('')};
+  }
+  // small talk / help
+  if(has('تقدر','مساعده','وش تسوي','ايش تسوي','كيف استخدم','وش اقول','ايش اقول','الاوامر'))return {text:HELP};
+  if(has(' شكرا','يعطيك العافيه','مشكور'))return {text:'العفو، بالخدمة دايم.'};
+  if(has('الساعه كم','كم الساعه','وش الوقت','كم الوقت'))return {text:'الحين '+sayTime(nowHM())+'.'};
+  if(has('التاريخ','الهجري','وش اليوم','ايش اليوم','اليوم كم','وش تاريخ'))return {text:'اليوم '+fLong.format(new Date())+(fHijri?'، ويوافق '+fHijri.format(new Date()):'')+'.'};
+  const greet=has('السلام','هلا','مرحبا','صباح الخير','مساء الخير','صباح النور');
+  // search
+  m=s.match(/^(?:ابحث|دور|دوّر|وين)\s+(?:عن\s+|على\s+)?(.+)$/);
+  if(m){const q=vn(m[1]),hit=x=>vn(x||'').includes(q);const ts=S.tasks.filter(t=>hit(t.title)||hit(t.note)),ev=S.events.filter(e=>hit(e.title)),no=S.notes.filter(x=>hit(x.title)||hit(x.body)),fo=S.follows.filter(f=>hit(f.title));
+    const all=[...ts.map(t=>'مهمة: '+t.title+(t.done?'، خلصت':t.due?'، '+sayDay(t.due):'')),...ev.map(e=>'موعد: '+e.title+'، '+sayDay(e.date)),...fo.map(f=>'متابعة: '+f.title),...no.map(x=>'ملاحظة: '+(x.title||'بدون عنوان'))];
+    return {text:all.length?'لقيت '+all.length+':\n'+listOut(all,6):'ما لقيت شي فيه «'+m[1]+'».'}}
+  // person
+  const pn=peopleNames().find(p=>p&&n.includes(' '+vn(p)+' '));
+  if(pn&&!has('اليوم ','بكره'))return {text:personAns(pn)};
+  if(has('عند مين','مين عليه','مين عنده','المكلفين','عند الزملاء','عند غيري','كلفت'))return {text:delegAns()};
+  if(has('متاخر')){const l=lateTasks();return {text:l.length?'عندك '+cnt(l.length,'task')+' متأخرة:\n'+listOut(l.map(t=>t.title+'، من '+sayDay(t.due)+(t.reason?'، السبب: '+reasonName(t.reason):''))):'ما عندك ولا مهمة متأخرة، كفو.'}}
+  if(has('متابع')){const f=S.follows.filter(f=>!f.done).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);return {text:f.length?'عندك '+cnt(f.length,'follow')+' مفتوحة:\n'+listOut(f.map(x=>x.title+(x.person?' مع '+x.person:'')+(x.due?'، '+(x.due<=T()?'حان وقتها':sayDay(x.due)):''))):'ما عندك متابعات مفتوحة.'}}
+  if(has(' مهم ','المهم ','الضروري','المستعجل'))return {text:(()=>{const l=mine().filter(t=>!t.done&&t.important);return l.length?'المهام المهمة عندك '+cnt(l.length,'task')+':\n'+listOut(l.map(t=>t.title+(t.due?'، '+sayDay(t.due):''))):'ما عندك مهام معلّمة مهمة.'})()};
+  if(has('انجزت','خلصت','انجازي','تقرير','وش سويت','ايش سويت')){const d=mine().filter(t=>t.done&&t.doneAt&&ymd(new Date(t.doneAt))===T()),fm=(S.focusLog||[]).filter(x=>x.day===T()).reduce((a,x)=>a+x.min,0);
+    return {text:d.length?'أنجزت اليوم '+cnt(d.length,'task')+':\n'+listOut(d.map(t=>t.title))+(fm?'\nوركّزت '+fm+' دقيقة.':''):'ما أنجزت شي للحين اليوم. ابدأ بأسهل وحدة.'}}
+  if(has('الاسبوع','اسبوعي')){if(has('موعد','مواعيد','اجتماع')&&!has('مهام')){const L=[];for(let i=0;i<7;i++){const d=addDays(T(),i);eventsOn(d).forEach(e=>L.push(e.title+'، '+sayDay(d)+(e.time?' '+sayTime(e.time):'')))}return {text:L.length?'مواعيدك هالأسبوع '+L.length+':\n'+listOut(L,10):'ما عندك مواعيد هالأسبوع.'}}return {text:weekAns()}}
+  // which day
+  let d=null;
+  if(has('بعد بكره','بعد باكر'))d=addDays(T(),2);else if(has('بكره','باكر','غدا','بكرا'))d=addDays(T(),1);
+  if(!d)for(const k in DN){if(n.includes(' '+k+' ')){d=addDays(T(),1);for(let i=0;i<7&&parse(d).getDay()!==DN[k];i++)d=addDays(d,1);break}}
+  const only=has('موعد','مواعيد','اجتماع')&&!has('مهام','مهمه')?'events':'';
+  const q=has(' وش ',' ايش ',' كم ',' هل ',' عندي ',' متي ','اقرا',' يومي ','اليوم','ابي اعرف','قل لي','قول لي','خبرني','مهام','مهماتي','جدول','برنامج')||d||only;
+  if(greet)return {text:'هلا والله'+(S.settings.name?' '+S.settings.name:'')+'.\n'+dayAns(T())};
+  if(q)return {text:dayAns(d||T(),only)};
+  vPending=s;return {text:'ما فهمت عليك «'+s+'». تبيني أضيفها مهمة؟',acts:'<button class="primary" data-a="vadd">أضفها مهمة</button><button class="ghost" data-a="vask" data-v="وش تقدر تسوي">وش أقدر أقول؟</button>'};
+}
+function vOpen(){
+  openSheet='voice';formCtx=null;$('#toast').innerHTML='';
+  const ex=['وش مهامي اليوم؟','وش عندي بكرة؟','وش المتأخر؟','مواعيد الأسبوع','مين عليه مهام؟','وش تقدر تسوي؟'];
+  $('#layer').innerHTML=`<div class="scrim" data-a="close"></div><section class="sheet" role="dialog" aria-label="اسأل سكرتيري"><div class="wrap"><div class="grab"></div><h2>اسأل سكرتيري</h2>
+  <div class="vans" id="vans" aria-live="polite">هلا${S.settings.name?' '+esc(S.settings.name):''}، وش تبي تعرف؟</div><div class="vacts" id="vacts"></div>
+  <p class="vheard" id="vheard"></p>
+  ${SR?`<button class="vmic" id="vmic" data-a="vlisten" aria-label="تكلّم">${MIC}</button>`:''}<p class="hint" id="vstat">${SR?'اضغط المايك وتكلّم':'اكتب سؤالك، أو اضغط الخانة وبعدها مايك الكيبورد 🎤 وتكلّم'}</p>
+  <form class="vform" id="vform"><input id="vin" placeholder="أو اكتب سؤالك هنا" autocomplete="off" maxlength="300" enterkeyhint="send"><button class="btn">اسأل</button></form>
+  <nav class="chips">${ex.map(x=>`<button class="chip" data-a="vask" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</nav>
+  <div class="row2"><button class="ghost" data-a="vmute">${vMuted?'🔇 الصوت مقفل':'🔊 الصوت شغال'}</button><button class="ghost" data-a="vstop">⏹ أوقف القراءة</button></div>
+  </div></section>`;
+}
+function vShow(r){const a=$('#vans');if(!a)return;a.textContent=r.text;$('#vacts').innerHTML=r.acts||'';speak(r.say||r.text)}
+function vAsk(text,gesture){
+  if(openSheet!=='voice')vOpen();
+  const h=$('#vheard');if(h)h.textContent='«'+text+'»';
+  let r;try{r=vBrain(text)}catch(e){r={text:'صار خطأ وأنا أدوّر، جرّب تسأل بطريقة ثانية.'}}
+  vShow(r);
+}
+const vStat=m=>{const el=$('#vstat');if(el)el.textContent=m};
+function vUI(){const b=$('#vmic');if(b){b.classList.toggle('on',listening);b.setAttribute('aria-label',listening?'إيقاف':'تكلّم')}vStat(listening?'أسمعك… تكلّم':'اضغط المايك وتكلّم')}
+function vStopRec(){clearTimeout(vTimer);if(rec){try{rec.onend=null;rec.abort()}catch(e){}}rec=null;listening=false}
+function vListen(){
+  if(!SR){const i=$('#vin');if(i)i.focus();return}
+  if(listening){try{rec.stop()}catch(e){}return}
+  try{speechSynthesis.cancel()}catch(e){}unlockSpeech();
+  let heard='',failed=false;
+  try{rec=new SR()}catch(e){vStat('المايك ما يشتغل هنا. اكتب سؤالك أو استخدم مايك الكيبورد 🎤');return}
+  rec.lang='ar-SA';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+  const arm=()=>{clearTimeout(vTimer);vTimer=setTimeout(()=>{try{rec&&rec.stop()}catch(e){}},heard?1800:8000)};
+  rec.onstart=()=>{listening=true;vUI();arm()};
+  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;heard=t.trim();const h=$('#vheard');if(h)h.textContent='«'+heard+'»';arm()};
+  rec.onerror=e=>{failed=true;listening=false;vUI();
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')vStat('المايك مقفل. فعّله من الإعدادات ← سفاري ← المايكروفون، أو استخدم مايك الكيبورد 🎤 في الخانة');
+    else if(e.error==='no-speech')vStat('ما سمعت شي، اضغط المايك وتكلّم');
+    else if(e.error==='network')vStat('فهم الكلام يحتاج إنترنت، تأكد من الشبكة');
+    else if(e.error!=='aborted')vStat('ما ضبط المايك، جرّب مرة ثانية أو اكتب سؤالك')};
+  rec.onend=()=>{clearTimeout(vTimer);listening=false;rec=null;if(!failed)vUI();if(heard&&openSheet==='voice')vAsk(heard)};
+  try{rec.start()}catch(e){listening=false;vStat('ما قدرت أشغّل المايك، اكتب سؤالك أو استخدم مايك الكيبورد 🎤')}
+}
 
 /* ================= boot ================= */
 load();render();

@@ -1,4 +1,4 @@
-const V='sekreteri-v5';
+const V='sekreteri-v6';
 const SHELL=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png',
  'vendor/html2canvas.min.js','vendor/jspdf.umd.min.js',
  'vendor/fonts/plex-arabic-400.woff2','vendor/fonts/plex-arabic-500.woff2','vendor/fonts/plex-arabic-700.woff2',
