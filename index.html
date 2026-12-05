@@ -149,7 +149,20 @@ details.fold summary{cursor:pointer;font-weight:500;padding:10px 4px;color:var(-
 .scroll{overflow-x:auto}
 pre.out{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-size:15px;margin:10px 0 0;overflow-wrap:anywhere}
 .toast{position:fixed;inset-inline:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));max-width:480px;margin:0 auto;background:#10131a;color:#fff;border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:30}
-.toast button{color:#7fc0ff;font-weight:700;min-height:40px}
+.toast button,.toast a{color:#7fc0ff;font-weight:700;min-height:40px;display:inline-flex;align-items:center;text-decoration:none;flex:none}
+a.mini,a.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:inherit}
+.wa{color:#128c4a!important;font-weight:700}
+:root[data-theme=dark] .wa{color:#4cd38a!important}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .wa{color:#4cd38a!important}}
+.brief{margin:0 0 8px;background:linear-gradient(160deg,color-mix(in srgb,var(--pri) 14%,var(--soft)),var(--soft))}
+.brief .bh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.brief .bh b{font-size:19px}
+.brief .stats{grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.brief .stat{padding:8px 6px;text-align:center}
+.brief .stat b{font-size:22px}
+.brief .stat.r b{color:var(--red)}
+.brief p{margin:6px 0;font-size:15px}
+.brief .go{color:var(--pri);font-weight:700;text-align:start;padding:0;min-height:0}
 #pdfhost{position:absolute;top:0;left:-12000px;width:794px;background:#fff;color:#111;direction:rtl;font:15px/1.75 "IBM Plex Sans Arabic",system-ui,sans-serif;padding:0 56px}
 #pdfhost .pg-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0b4f8a;padding-bottom:10px;margin-bottom:14px}
 #pdfhost h1{font-size:24px;margin:0;color:#0b4f8a}
@@ -275,6 +288,20 @@ function toggleTask(t){
   if(!t.done&&t.nextId){S.tasks=S.tasks.filter(x=>x.id!==t.nextId);t.repeat=t.repeatWas||'';t.nextId=null}
   return nx;
 }
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const waNum=n=>{let d=toLat(n||'').replace(/[^\d]/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\d{8}$/.test(d))d='966'+d;return d};
+const phoneOf=n=>waNum((S.people.find(p=>p.name===n)||{}).phone);
+const waHref=(name,text)=>{const p=phoneOf(name),q=encodeURIComponent(text);return isIOS?'whatsapp://send?'+(p?'phone='+p+'&':'')+'text='+q:'https://wa.me/'+p+'?text='+q};
+const sign=()=>S.settings.name?'\n'+S.settings.name+(S.settings.role?'\n'+S.settings.role:''):'';
+const fullDay=d=>fLong.format(parse(d));
+function waText(kind,x){
+  if(kind==='assign'){const st=(x.steps||[]).filter(s=>!s.d);return `السلام عليكم ${x.assignee}،\n\nتكليف: ${x.title}`+(x.due?`\nالمطلوب إنجازها: ${fullDay(x.due)}`:'')+(st.length?'\n\nالخطوات:\n'+st.map(s=>'- '+s.t).join('\n'):'')+(x.note?'\n\nملاحظة: '+x.note:'')+'\n\nشاكر لك تعاونك'+sign()}
+  if(kind==='ask'){return `السلام عليكم ${x.assignee}،\nوش صار على «${x.title}»؟`+(x.due?(x.due<T()?`\nكان المطلوب إنجازها ${fullDay(x.due)}.`:x.due===T()?'\nالمطلوب إنجازها اليوم.':`\nالمطلوب إنجازها ${fullDay(x.due)}.`):'')+'\nشاكر لك'}
+  if(kind==='follow'){return `السلام عليكم ${x.person}،\nبخصوص «${x.title}»، وش صار عليه؟\nشاكر لك`}
+  if(kind==='person'){const a=S.tasks.filter(t=>!t.done&&t.assignee===x);return `السلام عليكم ${x}،`+(a.length?'\n\nتذكير بالمهام اللي عندك:\n'+a.map(t=>'- '+t.title+(t.due?' ('+dayLabel(t.due)+')':'')).join('\n')+'\n\nشاكر لك':'\n')}
+  return '';
+}
+const waBtn=(kind,id,label,cls='ghost')=>`<a class="${cls} wa" data-a="wa" data-k="${kind}" data-id="${esc(id)}" href="#" ${isIOS?'':'target="_blank" rel="noopener"'}>💬 ${label}</a>`;
 function doneToast(t,nx){toast(nx?'أحسنت · الجاية '+dayLabel(nx.due):'أحسنت، انتهت',()=>{toggleTask(t);commit()})}
 const REPEAT=[['','بدون تكرار'],['daily','كل يوم عمل'],['weekly','كل أسبوع'],['monthly','كل شهر']];
 const EVERY=[[0,'لا تذكّرني'],[7,'كل أسبوع'],[14,'كل أسبوعين'],[30,'كل شهر'],[60,'كل شهرين'],[90,'كل 3 شهور']];
@@ -369,6 +396,7 @@ function quickAdd(text,silent){
   if((t.repeat||t.remind)&&!t.due)t.due=T();
   if(q.assignee&&!t.due)t.due=addDays(T(),2);
   S.tasks.push(t);commit();
+  if(q.assignee&&!silent)setTimeout(()=>{const tt=$('#toast .toast');if(tt)tt.insertAdjacentHTML('beforeend',waBtn('assign',t.id,'أرسل له',''))},0);
   return say(q.assignee?`انضافت مهمة عند ${q.assignee}، أذكّرك ${dayLabel(t.due)}`:'انضافت المهمة'+(t.due?' · '+dayLabel(t.due):'')+(t.remind?' · تذكير '+t12(t.remind):'')+(t.repeat?' · '+TREP.find(r=>r[0]===t.repeat)[1]:''));
 }
 
@@ -384,7 +412,7 @@ function taskRow(t,opts={}){
   if(t.repeat)m.push(`<span>${esc(TREP.find(r=>r[0]===t.repeat)[1])}</span>`);
   if(t.focusMin)m.push(`<span>تركيز ${t.focusMin} د</span>`);
   if(t.note)m.push('<span>ملاحظة</span>');
-  return `<li class="task${t.done?' done':''}" data-k="task" data-id="${esc(t.id)}"><button class="chk" data-a="tdone" aria-label="إنجاز"><i>${I.tick}</i></button><button class="body" data-a="topen"><span class="tt">${esc(t.title)}</span>${m.length?`<span class="meta">${m.join('')}</span>`:''}</button>${opts.move?`<button class="mini" data-a="tmovesheet">نقل</button>`:opts.late?`<button class="mini" data-a="ttoday">لليوم</button>`:`<button class="star" data-a="tstar" aria-pressed="${!!t.important}" aria-label="مهم">${I.star}</button>`}</li>`;
+  return `<li class="task${t.done?' done':''}" data-k="task" data-id="${esc(t.id)}"><button class="chk" data-a="tdone" aria-label="إنجاز"><i>${I.tick}</i></button><button class="body" data-a="topen"><span class="tt">${esc(t.title)}</span>${m.length?`<span class="meta">${m.join('')}</span>`:''}</button>${opts.ask?waBtn('ask',t.id,'اسأله','mini'):opts.move?`<button class="mini" data-a="tmovesheet">نقل</button>`:opts.late?`<button class="mini" data-a="ttoday">لليوم</button>`:`<button class="star" data-a="tstar" aria-pressed="${!!t.important}" aria-label="مهم">${I.star}</button>`}</li>`;
 }
 const eventRow=(e,d)=>`<li class="item" data-id="${esc(e.id)}"><span class="time">${e.time?esc(t12(e.time)):'طوال اليوم'}</span><button class="body" data-a="eopen"><span class="tt">${esc(e.title)}</span><span class="meta">${e.place?`<span>${esc(e.place)}</span>`:''}${e.person?`<span>مع ${esc(e.person)}</span>`:''}${e.repeat?`<span>${esc(REPEAT.find(r=>r[0]===e.repeat)[1])}</span>`:''}${d&&d!==T()?`<span>${esc(dayLabel(d))}</span>`:''}</span></button></li>`;
 const followRow=f=>`<li class="task${f.done?' done':''}" data-id="${esc(f.id)}"><button class="chk" data-a="fdone" aria-label="وصلت"><i>${I.tick}</i></button><button class="body" data-a="fopen"><span class="tt">${esc(f.title)}</span><span class="meta">${f.person?`<span>${esc(f.person)}</span>`:''}${f.due?`<span class="${!f.done&&f.due<T()?'late-t':f.due===T()?'today-t':''}">${f.done?'وصلت':'أتابع '+esc(dayLabel(f.due))}</span>`:''}</span></button>${f.done?'':`<button class="mini" data-a="fsnooze">بعد يومين</button>`}</li>`;
@@ -399,11 +427,12 @@ P.today=()=>{
   ring(done.length,tt.length+done.length);
   let h='';
   const endT=S.settings.end||'13:30',open=[...late,...tt];
+  if(S.settings.lastBrief!==t0&&nowHM()<endT)h+=briefCard();
   if(open.length&&nowHM()>=endT&&S.settings.lastReview!==t0&&isWork(t0))h+=`<div class="card" style="margin:0 0 6px"><b>خلص دوامك؟</b><p class="hint" style="margin:4px 0 10px">باقي ${open.length} مهمة مفتوحة. راجعها وانقلها ليوم العمل الجاي بضغطة.</p><button class="primary wide" style="margin:0" data-a="review">مراجعة آخر اليوم</button></div>`;
   if(late.length)h+=sec(`متأخرة · ${late.length}`,`<button class="more" data-a="go" data-v="late">كل المتأخرة ←</button>`,'late')+list(late.slice(0,3).map(t=>taskRow(t,{late:1})));
   h+=sec('مهام اليوم',tt.length?'<span class="hint" style="margin:0;font-size:12px;font-weight:400">اسحب يمين: خلصت · يسار: بكرة</span>':'')+(tt.length?list(tt.map(t=>taskRow(t))):empty('ما عندك مهام لليوم','اكتب مهمة في التدوين السريع تحت.'));
   const ev=eventsOn(t0);if(ev.length)h+=sec('مواعيد اليوم',`<button class="more" data-a="go" data-v="events">الكل ←</button>`)+list(ev.map(e=>eventRow(e)));
-  const del=delegatedDue();if(del.length)h+=sec('عند غيرك','<span class="hint" style="margin:0">اسألهم وش صار</span>')+list(del.map(t=>taskRow(t)));
+  const del=delegatedDue();if(del.length)h+=sec('عند غيرك','<span class="hint" style="margin:0">اسألهم وش صار</span>')+list(del.map(t=>taskRow(t,{ask:1})));
   const fo=followsDue();if(fo.length)h+=sec('متابعات')+list(fo.map(followRow));
   const cd=contactDue();if(cd.length)h+=sec('تواصل مع')+list(cd.map(p=>`<li class="item" data-name="${esc(p.name)}"><button class="body" data-a="popen"><span class="tt">${esc(p.name)}</span><span class="meta"><span>${p.last?'آخر تواصل '+esc(dayLabel(p.last)):'ما تواصلت معه للحين'}</span></span></button><button class="mini" data-a="pcontact">تواصلت</button></li>`));
   const ex=expAlerts();if(ex.length)h+=sec('تواريخ تقرب تنتهي',`<button class="more" data-a="go" data-v="tools">الأدوات ←</button>`)+list(ex.map(expRow));
@@ -411,6 +440,19 @@ P.today=()=>{
   h+=`<button class="ghost wide" style="margin-top:14px" data-a="vread">🔊 اقرأ لي يومي</button><div class="row2" style="margin-top:8px"><button class="ghost" data-a="report-today">تقرير اليوم</button><button class="ghost" data-a="pdf-day">خطة اليوم PDF</button></div>`;
   return h;
 };
+function briefPick(){const late=lateTasks(),tt=todayTasks();return late.find(t=>t.important)||tt.find(t=>t.important)||[...tt].filter(t=>t.remind).sort((a,b)=>a.remind<b.remind?-1:1)[0]||tt[0]||late[0]||null}
+const greetWord=()=>new Date().getHours()<12?'صباح الخير':'مساء الخير';
+function briefCard(){
+  const t0=T(),tt=todayTasks(),ev=eventsOn(t0),late=lateTasks(),fo=followsDue(),del=delegatedDue(),pick=briefPick(),fe=ev.find(e=>e.time&&e.time>=nowHM())||ev[0];
+  const st=(n,l,r)=>`<div class="stat${r&&n?' r':''}"><b class="num">${n}</b><span>${l}</span></div>`;
+  return `<div class="card brief"><div class="bh"><b>${greetWord()}${S.settings.name?' يا '+esc(S.settings.name):''} ☀️</b><button class="x" data-a="briefx" aria-label="إخفاء">${I.x}</button></div>
+  ${isWork(t0)?'':'<p>اليوم إجازة، الله يسعدك.</p>'}
+  <div class="stats">${st(tt.length,'مهام اليوم')}${st(ev.length,'مواعيد')}${st(late.length,'متأخرة',1)}${st(fo.length+del.length,'متابعات')}</div>
+  ${fe?`<p>أول موعد: <b>${esc(fe.title)}</b>${fe.time?' · '+esc(t12(fe.time)):''}</p>`:''}
+  ${pick?`<p>ابدأ بـ: <button class="go" data-a="topen" data-id="${esc(pick.id)}">${esc(pick.title)}</button></p>`:(!tt.length&&!ev.length?'<p>يومك فاضي، استغله في المتأخر أو التخطيط للأسبوع.</p>':'')}
+  <div class="row2" style="margin-top:10px"><button class="primary" data-a="briefread">🔊 اقرأه لي</button><button class="ghost" data-a="briefx">تمام، يلا</button></div></div>`;
+}
+function briefText(){const p=briefPick();return greetWord()+(S.settings.name?' يا '+S.settings.name:'')+'.\n'+dayAns(T())+(p?'\nأنصحك تبدأ بـ: '+p.title+'.':'')}
 P.week=()=>{
   const t0=T(),days=[...Array(7)].map((_,i)=>addDays(t0,i)),und=mine().filter(t=>!t.done&&!t.due);
   const all=days.map(d=>mine().filter(t=>!t.done&&t.due===d).length);ring(0,0,all.reduce((a,b)=>a+b,0)+'<small>هالأسبوع</small>');
@@ -640,6 +682,7 @@ function taskSheet(id){
   const t0=T(),people=peopleNames();
   $('#toast').innerHTML='';$('#layer').innerHTML=`<div class="scrim" data-a="close"></div><section class="sheet" role="dialog" aria-label="المهمة"><div class="wrap"><div class="grab"></div>
   <div class="srow${t.done?' done':''}"><button class="chk${t.done?' on':''}" data-a="sdone" aria-label="إنجاز"><i>${I.tick}</i></button><input class="titlein" id="tin" value="${esc(t.title)}" maxlength="300"><button class="star" data-a="sstar" aria-pressed="${!!t.important}" aria-label="مهم">${I.star}</button></div>
+  ${t.assignee&&!t.done?`<div class="row2" style="margin:4px 0 10px">${waBtn('assign',t.id,'أرسل له التكليف')}${waBtn('ask',t.id,'اسأله وش صار')}</div>${phoneOf(t.assignee)?'':`<p class="hint" style="margin:-4px 4px 10px">ما عندي رقم ${esc(t.assignee)}، بيفتح لك الواتساب تختار المحادثة. سجّل رقمه من «الأشخاص» عشان يفتح محادثته على طول.</p>`}`:''}
   <div class="box"><div>${(t.steps||[]).map((s,i)=>`<div class="step${s.d?' done':''}" data-i="${i}"><button class="chk${s.d?' on':''}" data-a="stoggle"><i>${I.tick}</i></button><input class="stepin" value="${esc(s.t)}" data-a="sedit" maxlength="200"><button class="x" data-a="sdel" aria-label="حذف الخطوة">${I.x}</button></div>`).join('')}</div>
   <form id="stepf" class="step"><span class="chk" style="color:var(--pri)">${I.plus}</span><input class="stepin" id="stepin" placeholder="أضف خطوة" maxlength="200"></form></div>
   <div class="box">
@@ -683,7 +726,8 @@ function followSheet(f){
   const isNew=!f;f=f||{title:'',person:'',due:addDays(T(),2),note:''};
   formSheet(isNew?'متابعة جديدة':'المتابعة',[{k:'title',label:'وش تنتظر؟',req:1},{k:'person',label:'من مين',list:'pl'},{k:'due',label:'متى أتابع',type:'date'},{k:'note',label:'ملاحظة',type:'textarea'}],f,
    v=>{if(!v.title)return;if(isNew)S.follows.push({id:uid(),done:false,doneAt:0,created:Date.now(),...v,due:v.due||null});else Object.assign(f,v,{due:v.due||null});ensurePerson(v.person);commit();closeLayer()},
-   isNew?null:()=>{S.follows=S.follows.filter(x=>x.id!==f.id);commit();closeLayer()});
+   isNew?null:()=>{S.follows=S.follows.filter(x=>x.id!==f.id);commit();closeLayer()},
+   !isNew&&f.person&&!f.done?waBtn('follow',f.id,'اسأل '+f.person+' بالواتساب','ghost wide'):'');
 }
 function ensurePerson(n){if(n&&!S.people.some(p=>p.name===n))S.people.push({name:n,role:'',phone:'',notes:'',every:0,last:null})}
 function personSheet(name){
@@ -693,7 +737,7 @@ function personSheet(name){
     extra=`<div class="card"><b>مكلّف فيه (${a.length})</b>${a.map(t=>`<div class="meta" style="font-size:15px;color:var(--ink)">• ${esc(t.title)} <span class="${isLate(t)?'late-t':''}">${t.due?esc(dayLabel(t.due)):''}</span></div>`).join('')||'<div class="hint">—</div>'}
     <b style="display:block;margin-top:10px">تنتظر منه (${w.length})</b>${w.map(f=>`<div style="font-size:15px">• ${esc(f.title)}</div>`).join('')||'<div class="hint">—</div>'}
     <b style="display:block;margin-top:10px">مواعيدكم</b>${ev.map(e=>`<div style="font-size:15px">• ${esc(e.title)} · ${esc(dayLabel(e.date))}</div>`).join('')||'<div class="hint">—</div>'}
-    <b style="display:block;margin-top:10px">آخر تواصل</b><div style="font-size:15px">${p.last?esc(fLong.format(parse(p.last))):'—'}</div>${p.phone?`<div style="margin-top:8px">الجوال: <a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${esc(p.phone)}</a></div>`:''}</div><button type="button" class="ghost wide" data-a="pcontact2">تواصلت معه اليوم</button>`}
+    <b style="display:block;margin-top:10px">آخر تواصل</b><div style="font-size:15px">${p.last?esc(fLong.format(parse(p.last))):'—'}</div>${p.phone?`<div style="margin-top:8px">الجوال: <a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${esc(p.phone)}</a></div>`:''}</div><div class="row2" style="margin-top:8px">${waBtn('person',name,'راسله بالواتساب')}<button type="button" class="ghost" data-a="pcontact2">تواصلت معه اليوم</button></div>`}
   formSheet(isNew?'شخص جديد':name,[{k:'name',label:'الاسم',req:1},{k:'role',label:'المنصب',half:1},{k:'phone',label:'الجوال',type:'tel',half:1},{k:'every',label:'ذكّرني أتواصل معه',type:'select',options:EVERY},{k:'notes',label:'ملاحظات',type:'textarea'}],p,
    v=>{if(!v.name)return;v.every=+v.every||0;const ex=S.people.find(x=>x.name===(isNew?v.name:name));
      if(!isNew&&v.name!==name){S.tasks.forEach(t=>t.assignee===name&&(t.assignee=v.name));S.follows.forEach(f=>f.person===name&&(f.person=v.name));S.events.forEach(e=>e.person===name&&(e.person=v.name))}
@@ -817,6 +861,13 @@ document.addEventListener('click',e=>{
   switch(a){
    case 'close':{const ct=curTask();if(ct){saveTaskFields(ct)}if(openSheet==='voice')vStopRec();closeLayer();render();break}
    case 'go':go(b.dataset.v);break;
+   case 'wa':{const k=b.dataset.k,ct=curTask();if(ct)saveTaskFields(ct);let name='',text='';
+     if(k==='assign'||k==='ask'){const x=byId('tasks',b.dataset.id);if(!x||!x.assignee){e.preventDefault();break}name=x.assignee;text=waText(k,x);if(k==='assign'){x.sentAt=Date.now()}}
+     else if(k==='follow'){const x=byId('follows',b.dataset.id);if(!x){e.preventDefault();break}const pv=$('#ff_person');name=(pv&&pv.value.trim())||x.person;text=waText('follow',{...x,person:name})}
+     else if(k==='person'){name=b.dataset.id;text=waText('person',name)}
+     b.href=waHref(name,text);ensurePerson(name);const pp=S.people.find(p=>p.name===name);if(pp)pp.last=T();save();break}
+   case 'briefx':S.settings.lastBrief=T();commit();break;
+   case 'briefread':{S.settings.lastBrief=T();save();render();vOpen();vShow({text:briefText()});break}
    case 'voice':vOpen();if(SR)vListen();else setTimeout(()=>{const i=$('#vin');i&&i.focus()},60);break;
    case 'vlisten':vListen();break;
    case 'vread':vOpen();vAsk('اقرأ يومي',true);break;
