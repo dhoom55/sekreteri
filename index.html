@@ -872,7 +872,8 @@ document.addEventListener('click',e=>{
    case 'vlisten':vListen();break;
    case 'vread':vOpen();vAsk('اقرأ يومي',true);break;
    case 'vask':vAsk(b.dataset.v,true);break;
-   case 'vmute':vMuted=!vMuted;try{localStorage.setItem('sek.mute',vMuted?'1':'0')}catch(e){}if(vMuted)try{speechSynthesis.cancel()}catch(e){}b.textContent=vMuted?'🔇 الصوت مقفل':'🔊 الصوت شغال';break;
+   case 'vmute':vMuted=!vMuted;try{localStorage.setItem('sek.mute',vMuted?'1':'0')}catch(e){}if(vMuted)try{speechSynthesis.cancel()}catch(e){}b.textContent=vMuted?'🔇 مقفل':'🔊 شغال';break;
+   case 'vreplay':{const a=$('#vans');if(a){const was=vMuted;vMuted=false;speak(a.textContent);vMuted=was}break}
    case 'vstop':try{speechSynthesis.cancel()}catch(e){}break;
    case 'vadd':{const m=quickAdd(vPending||'',true);vPending='';vShow({text:m,say:m});break}
    case 'vdone':{const x=byId('tasks',id);if(x&&!x.done){const nx=toggleTask(x);commit();const m='تمام، شطبت «'+x.title+'»'+(nx?'، والجاية '+dayLabel(nx.due):'');vShow({text:m,say:m})}break}
@@ -1139,7 +1140,7 @@ function vOpen(){
   ${SR?`<button class="vmic" id="vmic" data-a="vlisten" aria-label="تكلّم">${MIC}</button>`:''}<p class="hint" id="vstat">${SR?'اضغط المايك وتكلّم':'اكتب سؤالك، أو اضغط الخانة وبعدها مايك الكيبورد 🎤 وتكلّم'}</p>
   <form class="vform" id="vform"><input id="vin" placeholder="أو اكتب سؤالك هنا" autocomplete="off" maxlength="300" enterkeyhint="send"><button class="btn">اسأل</button></form>
   <nav class="chips">${ex.map(x=>`<button class="chip" data-a="vask" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</nav>
-  <div class="row2"><button class="ghost" data-a="vmute">${vMuted?'🔇 الصوت مقفل':'🔊 الصوت شغال'}</button><button class="ghost" data-a="vstop">⏹ أوقف القراءة</button></div>
+  <div class="row2" style="grid-template-columns:repeat(3,1fr)"><button class="ghost" data-a="vreplay">🔁 اقرأ الرد</button><button class="ghost" data-a="vstop">⏹ أوقف</button><button class="ghost" data-a="vmute">${vMuted?'🔇 مقفل':'🔊 شغال'}</button></div>
   </div></section>`;
 }
 function vShow(r){const a=$('#vans');if(!a)return;a.textContent=r.text;$('#vacts').innerHTML=r.acts||'';speak(r.say||r.text)}
@@ -1172,7 +1173,17 @@ function vListen(){
 }
 
 /* ================= boot ================= */
-load();render();
+function handleHash(){
+  let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}
+  const m=h.match(/^(add|ask|voice)(?:=([\s\S]*))?$/);if(!m)return;
+  try{history.replaceState(null,'','#today')}catch(e){}
+  view='today';sub='';closeLayer();render();
+  const v=(m[2]||'').replace(/\+/g,' ').trim();
+  if(m[1]==='add'&&v){quickAdd(v)}
+  else if(m[1]==='ask'&&v){vOpen();vAsk(v)}
+  else vOpen();
+}
+load();render();handleHash();window.addEventListener('hashchange',handleHash);
 checkReminders();setInterval(checkReminders,20000);
 setInterval(()=>{const el=document.getElementById('ftime');if(el)el.textContent=fmtLeft();if(S.focus&&Date.now()>=S.focus.start+S.focus.mins*6e4)checkReminders()},1000);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
